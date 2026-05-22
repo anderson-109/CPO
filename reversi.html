@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>黑白棋 Reversi</title>
+  <style>
+    :root {
+      --bg-1: #f4efe6;
+      --bg-2: #dce8dc;
+      --panel: #fffdf8;
+      --ink: #1c2b22;
+      --board: #2f6f55;
+      --grid: #194734;
+      --hint: #f6d365;
+      --shadow: 0 16px 42px rgba(22, 52, 39, 0.22);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 12% 16%, rgba(255, 221, 160, 0.45), transparent 34%),
+        radial-gradient(circle at 85% 80%, rgba(170, 220, 187, 0.45), transparent 32%),
+        linear-gradient(155deg, var(--bg-1), var(--bg-2));
+      display: grid;
+      place-items: center;
+      padding: 20px;
+    }
+
+    .game-card {
+      width: min(96vw, 760px);
+      background: var(--panel);
+      border: 2px solid rgba(25, 71, 52, 0.12);
+      border-radius: 18px;
+      box-shadow: var(--shadow);
+      padding: 18px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(1.5rem, 4.2vw, 2rem);
+      letter-spacing: 0.03em;
+    }
+
+    .subtitle {
+      margin: 6px 0 12px;
+      color: #335746;
+      font-size: 0.95rem;
+    }
+
+    .status {
+      margin: 0 0 12px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(25, 71, 52, 0.09);
+      font-weight: 700;
+      text-align: center;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+
+    .board {
+      display: grid;
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+      gap: 4px;
+      width: min(92vw, 520px);
+      margin: 0 auto;
+      background: var(--grid);
+      border-radius: 10px;
+      padding: 5px;
+    }
+
+    .cell {
+      position: relative;
+      aspect-ratio: 1 / 1;
+      border: 0;
+      border-radius: 6px;
+      background: var(--board);
+      cursor: pointer;
+      transition: transform 120ms ease, filter 120ms ease;
+    }
+
+    .cell:hover {
+      transform: translateY(-1px);
+      filter: brightness(1.05);
+    }
+
+    .cell.invalid {
+      cursor: default;
+    }
+
+    .disc {
+      position: absolute;
+      inset: 14%;
+      border-radius: 50%;
+      box-shadow: inset 0 2px 4px rgba(255, 255, 255, 0.2), inset 0 -3px 5px rgba(0, 0, 0, 0.18);
+      transform-style: preserve-3d;
+    }
+
+    .disc.black {
+      background: radial-gradient(circle at 35% 30%, #545454, #111 72%);
+    }
+
+    .disc.white {
+      background: radial-gradient(circle at 35% 30%, #ffffff, #d6d6d6 75%);
+    }
+
+    .disc.drop {
+      animation: drop-in 220ms ease-out;
+    }
+
+    .disc.flip-black,
+    .disc.flip-white {
+      animation: flip-over 360ms ease-in-out;
+    }
+
+    .disc.flip-black {
+      background: radial-gradient(circle at 35% 30%, #545454, #111 72%);
+    }
+
+    .disc.flip-white {
+      background: radial-gradient(circle at 35% 30%, #ffffff, #d6d6d6 75%);
+    }
+
+    .hint {
+      position: absolute;
+      width: 24%;
+      height: 24%;
+      top: 38%;
+      left: 38%;
+      border-radius: 50%;
+      background: var(--hint);
+      opacity: 0.85;
+    }
+
+    .info {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      width: min(92vw, 520px);
+      margin: 0 auto;
+    }
+
+    .stat {
+      background: rgba(25, 71, 52, 0.08);
+      border-radius: 10px;
+      padding: 10px;
+      text-align: center;
+      font-weight: 700;
+    }
+
+    .actions {
+      display: flex;
+      justify-content: center;
+      margin-top: 4px;
+    }
+
+    .btn {
+      border: none;
+      border-radius: 999px;
+      padding: 10px 18px;
+      background: #194734;
+      color: #fff;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 120ms ease, opacity 120ms ease;
+    }
+
+    .btn:hover {
+      transform: translateY(-1px);
+      opacity: 0.92;
+    }
+
+    @keyframes drop-in {
+      0% {
+        transform: scale(0.2);
+        opacity: 0.2;
+      }
+      70% {
+        transform: scale(1.08);
+        opacity: 1;
+      }
+      100% {
+        transform: scale(1);
+      }
+    }
+
+    @keyframes flip-over {
+      0% {
+        transform: rotateY(0deg) scale(1);
+      }
+      45% {
+        transform: rotateY(90deg) scale(0.9);
+      }
+      100% {
+        transform: rotateY(180deg) scale(1);
+      }
+    }
+
+    @media (max-width: 420px) {
+      .info {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="game-card">
+    <h1>黑白棋 Reversi</h1>
+    <p class="subtitle">8x8 雙人對戰，落子時必須夾住對手棋子才能翻面。</p>
+    <p id="status" class="status" aria-live="polite">輪到黑棋</p>
+
+    <section id="board" class="board" aria-label="黑白棋棋盤"></section>
+
+    <section class="info">
+      <div class="stat">黑棋：<span id="blackScore">2</span></div>
+      <div class="stat">白棋：<span id="whiteScore">2</span></div>
+      <div class="stat">可下步數：<span id="moveCount">4</span></div>
+    </section>
+
+    <div class="actions">
+      <button id="resetBtn" class="btn" type="button">重新開始</button>
+    </div>
+  </main>
+
+  <script>
+    const SIZE = 8;
+    const EMPTY = "";
+    const BLACK = "B";
+    const WHITE = "W";
+    const DIRECTIONS = [
+      [-1, -1], [0, -1], [1, -1],
+      [-1, 0],           [1, 0],
+      [-1, 1],  [0, 1],  [1, 1]
+    ];
+
+    const boardEl = document.getElementById("board");
+    const statusEl = document.getElementById("status");
+    const blackScoreEl = document.getElementById("blackScore");
+    const whiteScoreEl = document.getElementById("whiteScore");
+    const moveCountEl = document.getElementById("moveCount");
+    const resetBtn = document.getElementById("resetBtn");
+
+    let board = [];
+    let currentPlayer = BLACK;
+    let gameOver = false;
+    let lastPlacedKey = null;
+    let lastFlippedKeys = [];
+    let audioCtx = null;
+
+    function createInitialBoard() {
+      board = Array.from({ length: SIZE }, () => Array(SIZE).fill(EMPTY));
+      board[3][3] = WHITE;
+      board[3][4] = BLACK;
+      board[4][3] = BLACK;
+      board[4][4] = WHITE;
+    }
+
+    function inBounds(x, y) {
+      return x >= 0 && x < SIZE && y >= 0 && y < SIZE;
+    }
+
+    function opponent(player) {
+      return player === BLACK ? WHITE : BLACK;
+    }
+
+    function getFlips(x, y, player) {
+      if (board[y][x] !== EMPTY) {
+        return [];
+      }
+
+      const target = opponent(player);
+      const allFlips = [];
+
+      for (const [dx, dy] of DIRECTIONS) {
+        const line = [];
+        let cx = x + dx;
+        let cy = y + dy;
+
+        while (inBounds(cx, cy) && board[cy][cx] === target) {
+          line.push([cx, cy]);
+          cx += dx;
+          cy += dy;
+        }
+
+        if (line.length > 0 && inBounds(cx, cy) && board[cy][cx] === player) {
+          allFlips.push(...line);
+        }
+      }
+
+      return allFlips;
+    }
+
+    function getValidMoves(player) {
+      const moves = [];
+      for (let y = 0; y < SIZE; y += 1) {
+        for (let x = 0; x < SIZE; x += 1) {
+          const flips = getFlips(x, y, player);
+          if (flips.length > 0) {
+            moves.push({ x, y, flips });
+          }
+        }
+      }
+      return moves;
+    }
+
+    function applyMove(x, y) {
+      if (gameOver) {
+        return;
+      }
+
+      const moves = getValidMoves(currentPlayer);
+      const move = moves.find((m) => m.x === x && m.y === y);
+      if (!move) {
+        return;
+      }
+
+      board[y][x] = currentPlayer;
+      for (const [fx, fy] of move.flips) {
+        board[fy][fx] = currentPlayer;
+      }
+
+      lastPlacedKey = `${x},${y}`;
+      lastFlippedKeys = move.flips.map(([fx, fy]) => `${fx},${fy}`);
+      playMoveSound(move.flips.length);
+
+      const nextPlayer = opponent(currentPlayer);
+      const nextMoves = getValidMoves(nextPlayer);
+      const currentMoves = getValidMoves(currentPlayer);
+
+      if (nextMoves.length > 0) {
+        currentPlayer = nextPlayer;
+        statusEl.textContent = currentPlayer === BLACK ? "輪到黑棋" : "輪到白棋";
+      } else if (currentMoves.length > 0) {
+        statusEl.textContent = (nextPlayer === BLACK ? "黑棋" : "白棋") + " 無合法步，跳過回合";
+      } else {
+        gameOver = true;
+        setWinnerStatus();
+      }
+
+      render();
+
+      setTimeout(() => {
+        lastPlacedKey = null;
+        lastFlippedKeys = [];
+        render();
+      }, 420);
+    }
+
+    function playMoveSound(flipCount) {
+      const Context = window.AudioContext || window.webkitAudioContext;
+      if (!Context) {
+        return;
+      }
+
+      if (!audioCtx) {
+        audioCtx = new Context();
+      }
+
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+
+      const now = audioCtx.currentTime;
+
+      const placeOsc = audioCtx.createOscillator();
+      const placeGain = audioCtx.createGain();
+      placeOsc.type = "triangle";
+      placeOsc.frequency.setValueAtTime(370, now);
+      placeOsc.frequency.exponentialRampToValueAtTime(280, now + 0.11);
+      placeGain.gain.setValueAtTime(0.0001, now);
+      placeGain.gain.exponentialRampToValueAtTime(0.08, now + 0.02);
+      placeGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
+      placeOsc.connect(placeGain).connect(audioCtx.destination);
+      placeOsc.start(now);
+      placeOsc.stop(now + 0.13);
+
+      if (flipCount > 0) {
+        const flipOsc = audioCtx.createOscillator();
+        const flipGain = audioCtx.createGain();
+        flipOsc.type = "square";
+        const boost = Math.min(flipCount, 8) * 8;
+        flipOsc.frequency.setValueAtTime(520 + boost, now + 0.03);
+        flipOsc.frequency.exponentialRampToValueAtTime(330 + boost, now + 0.18);
+        flipGain.gain.setValueAtTime(0.0001, now + 0.03);
+        flipGain.gain.exponentialRampToValueAtTime(0.045, now + 0.06);
+        flipGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.2);
+        flipOsc.connect(flipGain).connect(audioCtx.destination);
+        flipOsc.start(now + 0.03);
+        flipOsc.stop(now + 0.21);
+      }
+    }
+
+    function setWinnerStatus() {
+      const { black, white } = countScore();
+      if (black > white) {
+        statusEl.textContent = "遊戲結束：黑棋獲勝";
+      } else if (white > black) {
+        statusEl.textContent = "遊戲結束：白棋獲勝";
+      } else {
+        statusEl.textContent = "遊戲結束：平手";
+      }
+    }
+
+    function countScore() {
+      let black = 0;
+      let white = 0;
+      for (let y = 0; y < SIZE; y += 1) {
+        for (let x = 0; x < SIZE; x += 1) {
+          if (board[y][x] === BLACK) {
+            black += 1;
+          }
+          if (board[y][x] === WHITE) {
+            white += 1;
+          }
+        }
+      }
+      return { black, white };
+    }
+
+    function render() {
+      boardEl.innerHTML = "";
+      const validMoves = gameOver ? [] : getValidMoves(currentPlayer);
+      const validSet = new Set(validMoves.map((m) => `${m.x},${m.y}`));
+      const flippedSet = new Set(lastFlippedKeys);
+
+      for (let y = 0; y < SIZE; y += 1) {
+        for (let x = 0; x < SIZE; x += 1) {
+          const cell = document.createElement("button");
+          cell.className = "cell";
+          cell.type = "button";
+          cell.setAttribute("aria-label", `第 ${y + 1} 列第 ${x + 1} 行`);
+          cell.addEventListener("click", () => applyMove(x, y));
+
+          const piece = board[y][x];
+          if (piece === BLACK || piece === WHITE) {
+            const disc = document.createElement("span");
+            disc.className = "disc " + (piece === BLACK ? "black" : "white");
+            const key = `${x},${y}`;
+            if (key === lastPlacedKey) {
+              disc.classList.add("drop");
+            } else if (flippedSet.has(key)) {
+              disc.classList.add(piece === BLACK ? "flip-black" : "flip-white");
+            }
+            cell.appendChild(disc);
+            cell.classList.add("invalid");
+          } else if (validSet.has(`${x},${y}`)) {
+            const hint = document.createElement("span");
+            hint.className = "hint";
+            cell.appendChild(hint);
+          } else {
+            cell.classList.add("invalid");
+          }
+
+          if (gameOver) {
+            cell.classList.add("invalid");
+          }
+
+          boardEl.appendChild(cell);
+        }
+      }
+
+      const score = countScore();
+      blackScoreEl.textContent = String(score.black);
+      whiteScoreEl.textContent = String(score.white);
+      moveCountEl.textContent = String(validMoves.length);
+    }
+
+    function resetGame() {
+      createInitialBoard();
+      currentPlayer = BLACK;
+      gameOver = false;
+      lastPlacedKey = null;
+      lastFlippedKeys = [];
+      statusEl.textContent = "輪到黑棋";
+      render();
+    }
+
+    resetBtn.addEventListener("click", resetGame);
+    resetGame();
+  </script>
+</body>
+</html>
